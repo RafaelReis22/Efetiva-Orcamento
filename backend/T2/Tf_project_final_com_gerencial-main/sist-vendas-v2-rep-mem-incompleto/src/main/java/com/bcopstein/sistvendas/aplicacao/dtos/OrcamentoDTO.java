@@ -1,5 +1,6 @@
 package com.bcopstein.sistvendas.aplicacao.dtos;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
@@ -14,7 +15,13 @@ public class OrcamentoDTO {
     private double imposto;
     private double desconto;
     private double custoConsumidor;
-    private String status; 
+    private String status;
+    // Dados do cliente e da entrega (aditivos: clientes antigos ignoram).
+    private String nomeCliente;
+    private String estadoEntrega;
+    private String paisEntrega;
+    private String data;          // ISO-8601 (yyyy-MM-dd)
+    private String dataValidade;  // ISO-8601 (yyyy-MM-dd)
 
     
     public OrcamentoDTO(long id, List<ItemPedidoDTO> itens, double custoItens, double imposto, double desconto, double custoConsumidor, String status) {
@@ -56,14 +63,44 @@ public class OrcamentoDTO {
         return status;
     }
 
+    public String getNomeCliente() {
+        return nomeCliente;
+    }
+
+    public String getEstadoEntrega() {
+        return estadoEntrega;
+    }
+
+    public String getPaisEntrega() {
+        return paisEntrega;
+    }
+
+    public String getData() {
+        return data;
+    }
+
+    public String getDataValidade() {
+        return dataValidade;
+    }
+
+    private static String iso(LocalDate date) {
+        return date == null ? null : date.toString();
+    }
+
  
     public static OrcamentoDTO fromModel(OrcamentoModel orcamento){
         List<ItemPedidoDTO> itens = new ArrayList<>(orcamento.getItens().size());
         for(ItemPedidoModel ip:orcamento.getItens()){
             itens.add(ItemPedidoDTO.fromModel(ip));
         }
-        return new OrcamentoDTO(orcamento.getId(), itens, orcamento.getCustoItens(),
-                                orcamento.getImposto(), orcamento.getDesconto(), orcamento.getCustoConsumidor(), orcamento.getStatus()); 
+        OrcamentoDTO dto = new OrcamentoDTO(orcamento.getId(), itens, orcamento.getCustoItens(),
+                                orcamento.getImposto(), orcamento.getDesconto(), orcamento.getCustoConsumidor(), orcamento.getStatus());
+        dto.nomeCliente = orcamento.getNomeCliente();
+        dto.estadoEntrega = orcamento.getEstadoEntrega();
+        dto.paisEntrega = orcamento.getPaisEntrega();
+        dto.data = iso(orcamento.getData());
+        dto.dataValidade = iso(orcamento.getDataValidade());
+        return dto;
     }
 }
 

@@ -3,9 +3,9 @@ import { describe, it, expect } from 'vitest';
 import Managerial from '../components/Managerial';
 
 describe('Managerial', () => {
-  it('renderiza o painel gerencial', () => {
+  it('renderiza o título do painel gerencial', () => {
     render(<Managerial />);
-    expect(screen.getByText(/painel gerencial/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /como foram as vendas/i })).toBeInTheDocument();
   });
 
   it('exibe labels de data início e fim', () => {

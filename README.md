@@ -17,7 +17,7 @@ graph TD
     A([Usuário / Cliente]) -->|HTTP JSON Request| B
 
     subgraph Interface e Adaptação
-        B[Frontend Vite / HTML]:::frontend -->|Axios REST| C[Spring Boot Controller]:::api
+        B[Frontend React + Vite]:::frontend -->|fetch REST| C[Spring Boot Controller]:::api
     end
 
     subgraph Aplicação - Casos de Uso
@@ -54,7 +54,11 @@ A solução foi separada nestes pólos de entrega:
 
 2. **`Frontend` (React + Vite)**
    - Roda via NodeJS na porta `5173`.
-   - Adota **Glassmorphism**, contrastes em Dark Mode e componentes dinâmicos para a navegação suave do carrinho e checkout da venda e painel tático.
+   - Visual "Vitrine" (fonte Manrope, fundo claro, destaque índigo), com três telas:
+     - **Produtos**: cards com estoque real (`/estoque`) e filtro Eletro/Mercearia. Itens esgotados não entram no carrinho, e uma barra fixa mostra o subtotal.
+     - **Orçamento**: itens com quantidade limitada ao estoque, cliente e entrega (SP, RS ou PE). O orçamento gerado traz impostos, desconto, total, validade e o botão de efetivar.
+     - **Gerencial**: períodos rápidos (7 dias, 30 dias, este ano), resumo de vendas e conversão, e o ranking dos mais vendidos.
+   - Impostos e descontos são calculados só no backend; o frontend apenas exibe o que a API devolve.
 
 ## 🖥️ Como inicializar a Solução
 
