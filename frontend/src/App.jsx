@@ -1,94 +1,141 @@
-import React, { useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { ShoppingBag } from 'lucide-react'
 import Catalog from './components/Catalog'
 import Cart from './components/Cart'
 import Managerial from './components/Managerial'
-import { ShoppingBag, LayoutDashboard, Store } from 'lucide-react'
+import { api } from './lib/api'
+import { addToCart, buildStock, cartUnits } from './lib/cart'
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
-    super(props);
-    this.state = { hasError: false, error: null };
+    super(props)
+    this.state = { error: null }
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, error };
+    return { error }
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error("ErrorBoundary capturou:", error, errorInfo);
+    console.error('ErrorBoundary capturou:', error, errorInfo)
   }
 
   render() {
-    if (this.state.hasError) {
+    if (this.state.error) {
       return (
-        <div style={{ padding: '2rem', color: 'red', background: '#222', borderRadius: '8px', margin: '2rem' }}>
-          <h2>Algo quebrou a tela!</h2>
-          <pre style={{ whiteSpace: 'pre-wrap' }}>{this.state.error?.toString()}</pre>
-          <pre style={{ whiteSpace: 'pre-wrap', marginTop: '1rem' }}>{this.state.error?.stack}</pre>
+        <div className="eo-crash" role="alert">
+          <h2>Esta tela encontrou um erro</h2>
+          <p className="muted">Recarregue a página. Se continuar, envie o detalhe abaixo para o suporte.</p>
+          <pre>{String(this.state.error)}</pre>
+          <button type="button" className="eo-btn eo-btn--ghost" onClick={() => this.setState({ error: null })}>
+            Tentar de novo
+          </button>
         </div>
-      );
+      )
     }
-    return this.props.children; 
+    return this.props.children
   }
 }
+
+const TABS = [
+  { id: 'catalog', label: 'Produtos' },
+  { id: 'cart', label: 'Orçamento' },
+  { id: 'managerial', label: 'Gerencial' },
+]
 
 function App() {
   const [activeTab, setActiveTab] = useState('catalog')
   const [cartItems, setCartItems] = useState([])
+  const [products, setProducts] = useState([])
+  const [stockList, setStockList] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
-  const addToCart = (product, quantity) => {
-    setCartItems(prev => {
-      const existing = prev.find(item => item.produto.id === product.id)
-      if (existing) {
-        return prev.map(item => 
-          item.produto.id === product.id 
-            ? { ...item, quantidade: item.quantidade + quantity }
-            : item
-        )
-      }
-      return [...prev, { produto: product, quantidade: quantity }]
-    })
-  }
+  useEffect(() => {
+    let alive = true
+    Promise.all([api.produtos(), api.estoque()])
+      .then(([produtos, estoque]) => {
+        if (!alive) return
+        setProducts(Array.isArray(produtos) ? produtos : [])
+        setStockList(Array.isArray(estoque) ? estoque : [])
+      })
+      .catch((err) => alive && setLoadError(err.message))
+      .finally(() => alive && setLoading(false))
+    return () => {
+      alive = false
+    }
+  }, [])
 
-  const clearCart = () => setCartItems([])
+  const refreshStock = useCallback(() => {
+    api.estoque().then((estoque) => setStockList(Array.isArray(estoque) ? estoque : [])).catch(() => {})
+  }, [])
+
+  const stock = useMemo(() => buildStock(stockList), [stockList])
+  const units = cartUnits(cartItems)
 
   return (
-    <div className="app-container">
-      <header className="animate-fade-in">
-        <h1>Efetiva Orçamento</h1>
-        <nav>
-          <button 
-            className={`btn ${activeTab === 'catalog' ? '' : 'btn-secondary'}`}
-            onClick={() => setActiveTab('catalog')}
-          >
-            <Store size={18} style={{ display: 'inline', marginRight: '8px', verticalAlign: 'middle' }}/>
-            Catálogo
-          </button>
-          <button 
-            className={`btn ${activeTab === 'cart' ? '' : 'btn-secondary'}`}
+    <>
+      <header className="eo-top">
+        <div className="eo-wrap eo-top__inner">
+          <div className="eo-brand" aria-label="Efetiva Orçamento">
+            efetiva<span>.</span>
+          </div>
+          <nav className="eo-nav" aria-label="Seções">
+            {TABS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={activeTab === id ? 'page' : undefined}
+                onClick={() => setActiveTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+          <button
+            type="button"
+            className={`eo-cart-pill${units === 0 ? ' eo-cart-pill--empty' : ''}`}
             onClick={() => setActiveTab('cart')}
           >
-            <ShoppingBag size={18} style={{ display: 'inline', marginRight: '8px', verticalAlign: 'middle' }}/>
-            Carrinho / Orçamentos ({cartItems.reduce((acc, it) => acc + it.quantidade, 0)})
+            <ShoppingBag size={16} aria-hidden="true" />
+            <span className="num">{units === 0 ? 'Carrinho vazio' : `Carrinho · ${units}`}</span>
           </button>
-          <button 
-            className={`btn ${activeTab === 'managerial' ? '' : 'btn-secondary'}`}
-            onClick={() => setActiveTab('managerial')}
-          >
-            <LayoutDashboard size={18} style={{ display: 'inline', marginRight: '8px', verticalAlign: 'middle' }}/>
-            Área Gerencial
-          </button>
-        </nav>
+        </div>
       </header>
 
-      <main className="animate-fade-in" key={activeTab}>
+      {/* As abas ficam montadas: carrinho, orçamento gerado e filtros sobrevivem à troca de aba. */}
+      <div hidden={activeTab !== 'catalog'}>
         <ErrorBoundary>
-          {activeTab === 'catalog' && <Catalog onAdd={addToCart} />}
-          {activeTab === 'cart' && <Cart items={cartItems} onClear={clearCart} setItems={setCartItems} />}
-          {activeTab === 'managerial' && <Managerial />}
+          <Catalog
+            products={products}
+            stock={stock}
+            items={cartItems}
+            loading={loading}
+            error={loadError}
+            active={activeTab === 'catalog'}
+            onAdd={(produto, quantidade) => setCartItems((prev) => addToCart(prev, produto, quantidade))}
+            onReview={() => setActiveTab('cart')}
+          />
         </ErrorBoundary>
-      </main>
-    </div>
+      </div>
+      <div hidden={activeTab !== 'cart'}>
+        <ErrorBoundary>
+          <Cart
+            items={cartItems}
+            setItems={setCartItems}
+            onClear={() => setCartItems([])}
+            stock={stock}
+            onStockChange={refreshStock}
+            onBrowse={() => setActiveTab('catalog')}
+          />
+        </ErrorBoundary>
+      </div>
+      <div hidden={activeTab !== 'managerial'}>
+        <ErrorBoundary>
+          <Managerial products={products} autoLoad />
+        </ErrorBoundary>
+      </div>
+    </>
   )
 }
 
